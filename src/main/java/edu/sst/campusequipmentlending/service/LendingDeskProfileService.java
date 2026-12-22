@@ -12,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -68,6 +67,9 @@ public class LendingDeskProfileService {
 
     public LendingDeskProfileResponse patch(Long id, LendingDeskProfilePatchRequest request) {
         LendingDeskProfile profile = findEntityById(id);
+        if (request == null) {
+            throw badRequest("Request body is required");
+        }
 
         if (request.getDeskName() != null) {
             if (request.getDeskName().isBlank()) {
@@ -94,12 +96,7 @@ public class LendingDeskProfileService {
         if (tag == null || tag.isBlank()) {
             throw badRequest("tag must not be blank");
         }
-
-        String normalizedTag = tag.trim().toLowerCase(Locale.ROOT);
-        return lendingDeskProfileRepository.findAll().stream()
-                .filter(profile -> profile.getTags().stream()
-                        .anyMatch(profileTag -> profileTag != null
-                                && profileTag.toLowerCase(Locale.ROOT).equals(normalizedTag)))
+        return lendingDeskProfileRepository.findDistinctByTag(tag.trim()).stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -151,10 +148,9 @@ public class LendingDeskProfileService {
     }
 
     private void validateUniqueEmail(String email, Long excludedId) {
-        boolean duplicate = lendingDeskProfileRepository.findAll().stream()
-                .anyMatch(profile -> !profile.getId().equals(excludedId)
-                        && profile.getEmail().equalsIgnoreCase(email));
-        if (duplicate) {
+        var existingProfile = lendingDeskProfileRepository.findByEmailIgnoreCase(email);
+        if (existingProfile.isPresent()
+                && !existingProfile.get().getId().equals(excludedId)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "A lending desk profile with this email already exists"

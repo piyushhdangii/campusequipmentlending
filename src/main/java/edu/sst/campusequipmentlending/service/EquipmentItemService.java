@@ -14,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -133,21 +132,14 @@ public class EquipmentItemService {
         if (tag == null || tag.isBlank()) {
             throw badRequest("tag must not be blank");
         }
-
-        String normalizedTag = tag.trim().toLowerCase(Locale.ROOT);
-        return equipmentItemRepository.findAll().stream()
-                .filter(item -> item.getTags().stream()
-                        .anyMatch(itemTag -> itemTag != null
-                                && itemTag.toLowerCase(Locale.ROOT).equals(normalizedTag)))
+        return equipmentItemRepository.findDistinctByTag(tag.trim()).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     public List<EquipmentItemResponse> findByOwnerId(Long ownerId) {
         LendingDeskProfile owner = findOwner(ownerId);
-        return equipmentItemRepository.findAll().stream()
-                .filter(item -> item.getLendingDesk() != null
-                        && item.getLendingDesk().getId().equals(owner.getId()))
+        return equipmentItemRepository.findByLendingDesk_Id(owner.getId()).stream()
                 .map(this::toResponse)
                 .toList();
     }
